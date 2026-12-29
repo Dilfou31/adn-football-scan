@@ -9,9 +9,9 @@
     body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#fff;padding:16px}
     .box{max-width:520px;margin:auto;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:16px}
     h2{margin:0 0 10px;font-size:18px;color:#fca5a5}
-    .row{display:flex;gap:8px;margin:10px 0}
+    .row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
     input,select,button{font:inherit;border-radius:10px;border:0;padding:10px 12px}
-    input,select{background:#0f172a;color:#fff;border:1px solid #475569;flex:1}
+    input,select{background:#0f172a;color:#fff;border:1px solid #475569;flex:1;min-width:110px}
     button{background:#c81e1e;color:#fff;font-weight:700;cursor:pointer}
     button.sec{background:#334155}
     #reader{width:100%;margin:10px 0;border-radius:12px;overflow:hidden;background:#0f172a}
@@ -25,25 +25,38 @@
       <select id="session">
         <option>الحصة 1</option><option>الحصة 2</option><option>الحصة 3</option><option>الحصة 4</option>
         <option>الحصة 5</option><option>الحصة 6</option><option>الحصة 7</option><option>الحصة 8</option>
+        <option>الحصة 9</option><option>الحصة 10</option><option>الحصة 11</option><option>الحصة 12</option>
+        <option>الحصة 13</option><option>الحصة 14</option><option>الحصة 15</option><option>الحصة 16</option>
+        <option>الحصة 17</option><option>الحصة 18</option><option>الحصة 19</option><option>الحصة 20</option>
+        <option>الحصة 21</option><option>الحصة 22</option><option>الحصة 23</option><option>الحصة 24</option>
       </select>
       <button type="button" onclick="startCam()">تشغيل الكاميرا</button>
       <button type="button" class="sec" onclick="stopCam()">إيقاف</button>
     </div>
     <div id="reader"></div>
     <form class="row" onsubmit="event.preventDefault(); sendScan(manual.value); return false;">
-      <input id="manual" placeholder="أدخل ID اللاعب (مثال: 1 أو PL-...)">
+      <input id="manual" type="tel" inputmode="numeric" placeholder="أدخل ID اللاعب (مثال: 1 أو PL-...)">
       <button type="submit">تسجيل</button>
     </form>
     <div id="status" class="status">جاهز للمسح.</div>
   </div>
 
 <script>
-const WEB_APP_URL = 'ضع_رابط_نشر_Apps_Script_هنا/exec';
+const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzk4kymni8D1-uAhOtmkm79jmojPNqEUkEPz9qf0hSBujWFb04Uqefs3jjP-j7lkJNN0A/exec';
 const API_TOKEN   = 'ADN_FOOTBALL_TOKEN_2026_CHANGE_ME';
 
 let scanner = null, busy = false, lastCode = '', lastAt = 0;
 const $ = id => document.getElementById(id);
 const today = () => new Date().toLocaleDateString('en-CA');
+
+(function initParams(){
+  const p = new URLSearchParams(location.search);
+  const s = p.get('session');
+  if (s && $('session')) {
+    const opt = [...$('session').options].find(o => o.value === s);
+    if (opt) $('session').value = s;
+  }
+})();
 
 function setStatus(msg, ok){
   const el = $('status');
