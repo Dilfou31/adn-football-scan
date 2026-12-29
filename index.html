@@ -62,6 +62,11 @@
     .status-box.expired{border-color:var(--red);background:rgba(220,38,38,.16);animation:pulseErr .45s ease 2}
     @keyframes pulseErr{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
 
+    .player-photo{
+      width:92px;height:92px;border-radius:50%;object-fit:cover;object-position:center 18%;
+      border:3px solid #fff;box-shadow:0 6px 16px rgba(0,0,0,.35);
+      margin:0 auto 8px;display:none;background:#1e293b;
+    }
     .big-mark{
       width:78px;height:78px;margin:0 auto 10px;border-radius:50%;
       display:grid;place-items:center;font-size:44px;font-weight:900;line-height:1;
@@ -116,6 +121,7 @@
     <div id="reader"></div>
 
     <div class="status-box" id="statusBox">
+      <img id="playerPhoto" class="player-photo" alt="صورة اللاعب" referrerpolicy="no-referrer">
       <div class="big-mark" id="bigMark">✓</div>
       <div class="player-name" id="playerName">—</div>
       <div class="status-sub" id="statusSub">—</div>
@@ -131,8 +137,8 @@
 </div>
 
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbz-REPLACE_WITH_YOUR_DEPLOYMENT_ID/exec';
-const API_TOKEN = 'ADN_FOOTBALL_SCAN_2026';
+const API_URL = 'https://script.google.com/macros/s/AKfycbzk4kymni8D1-uAhOtmkm79jmojPNqEUkEPz9qf0hSBujWFb04Uqefs3jjP-j7lkJNN0A/exec';
+const API_TOKEN = 'ADN_FOOTBALL_TOKEN_2026_CHANGE_ME';
 
 let qrScanner = null;
 let lastScanMap = new Map();
@@ -199,8 +205,20 @@ function todayStr_() {
   return new Date().toLocaleDateString('en-CA');
 }
 
+function resolvePhoto_(rawPhoto) {
+  const s = String(rawPhoto || '').trim();
+  if (!s) return '';
+  if (s.startsWith('data:image/')) return s;
+  const m = s.match(/\/d\/([a-zA-Z0-9_-]{10,})|[?&]id=([a-zA-Z0-9_-]{10,})/);
+  const id = m ? (m[1] || m[2]) : (/^[a-zA-Z0-9_-]{15,}$/.test(s) ? s : '');
+  if (id) return 'https://lh3.googleusercontent.com/d/' + id + '=s400';
+  if (s.startsWith('http://') || s.startsWith('https://')) return s;
+  return '';
+}
+
 function renderResult_(mode, data) {
   const box = document.getElementById('statusBox');
+  const photoEl = document.getElementById('playerPhoto');
   const mark = document.getElementById('bigMark');
   const nameEl = document.getElementById('playerName');
   const subEl = document.getElementById('statusSub');
@@ -218,6 +236,16 @@ function renderResult_(mode, data) {
   const remSess = info.remainingSessions;
   const remText = totalSess > 0 ? `${remSess ?? 0} / ${totalSess}` : (remSess !== undefined ? String(remSess) : '—');
   const subActive = !!info.subActive;
+
+  const photoUrl = resolvePhoto_(info.photo || data.photo || '');
+  if (photoUrl) {
+    photoEl.src = photoUrl;
+    photoEl.style.display = 'block';
+    photoEl.onerror = () => { photoEl.style.display = 'none'; };
+  } else {
+    photoEl.removeAttribute('src');
+    photoEl.style.display = 'none';
+  }
 
   nameEl.textContent = fullName;
   document.getElementById('metaId').textContent = '#' + playerId;
@@ -309,19 +337,19 @@ async function sendScan_(rawCode) {
         renderResult_('ok', res);
       }
     } else {
-      renderResult_('dup', { playerId, playerName: res?.playerName || ('#' + playerId), session, error: res?.error || 'تعذر التحقق' });
+      renderResult_('dup', {
+        playerId,
+        playerName: res?.playerName || ('#' + playerId),
+        session,
+        error: res?.error || 'تعذر التحقق'
+      });
     }
-  } catch (_) {
-    // Fallback في حال لم يُنشر دعم JSONP بعد في Apps Script
-    const q = new URLSearchParams({
-      action: 'markAttendance', token: API_TOKEN, playerId, date, session, status: 'حاضر', source: 'QR'
-    });
-    fetch(API_URL + '?' + q.toString(), { mode: 'no-cors' }).catch(() => {});
+  } catch (err) {
     renderResult_('dup', {
       playerId,
       playerName: '#' + playerId,
       session,
-      error: 'وضع احتياطي — حدّث نشر Apps Script لإظهار الاسم والحصص'
+      error: 'تعذر الاتصال بـ Apps Script (' + (err && err.message ? err.message : 'JSONP') + ')'
     });
   } finally {
     btn.disabled = false;
