@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ADN FOOTBALL QR SCAN</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#fff;padding:16px}
+    .box{max-width:520px;margin:auto;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:16px}
+    h2{margin:0 0 10px;font-size:18px;color:#fca5a5}
+    .row{display:flex;gap:8px;margin:10px 0}
+    input,select,button{font:inherit;border-radius:10px;border:0;padding:10px 12px}
+    input,select{background:#0f172a;color:#fff;border:1px solid #475569;flex:1}
+    button{background:#c81e1e;color:#fff;font-weight:700;cursor:pointer}
+    button.sec{background:#334155}
+    #reader{width:100%;margin:10px 0;border-radius:12px;overflow:hidden;background:#0f172a}
+    .status{margin-top:10px;padding:12px;border-radius:12px;background:#0f172a;border:1px solid #475569;font-size:13px;line-height:1.5}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>ماسح QR · TAHADI NEDJMA كرة القدم</h2>
+    <div class="row">
+      <select id="session">
+        <option>الحصة 1</option><option>الحصة 2</option><option>الحصة 3</option><option>الحصة 4</option>
+        <option>الحصة 5</option><option>الحصة 6</option><option>الحصة 7</option><option>الحصة 8</option>
+      </select>
+      <button type="button" onclick="startCam()">تشغيل الكاميرا</button>
+      <button type="button" class="sec" onclick="stopCam()">إيقاف</button>
+    </div>
+    <div id="reader"></div>
+    <form class="row" onsubmit="event.preventDefault(); sendScan(manual.value); return false;">
+      <input id="manual" placeholder="أدخل ID اللاعب (مثال: 1 أو PL-...)">
+      <button type="submit">تسجيل</button>
+    </form>
+    <div id="status" class="status">جاهز للمسح.</div>
+  </div>
+
+<script>
+const WEB_APP_URL = 'ضع_رابط_نشر_Apps_Script_هنا/exec';
+const API_TOKEN   = 'ADN_FOOTBALL_TOKEN_2026_CHANGE_ME';
+
+let scanner = null, busy = false, lastCode = '', lastAt = 0;
+const $ = id => document.getElementById(id);
+const today = () => new Date().toLocaleDateString('en-CA');
+
+function setStatus(msg, ok){
+  const el = $('status');
+  el.textContent = msg;
+  el.style.borderColor = ok === true ? '#10b981' : (ok === false ? '#ef4444' : '#475569');
+}
+
+function normalizeId(raw){
+  let s = String(raw || '').trim();
+  try{ const o = JSON.parse(s); if(o && o.id) s = String(o.id).trim(); }catch(_){}
+  if(s.includes('scan=')) s = s.split('scan=').pop().split('&')[0].trim();
+  else if(s.includes('|')) s = s.split('|').pop().trim();
+  return s.replace(/^PASS-/i, '').trim();
+}
+
+async function sendScan(raw){
+  const playerId = normalizeId(raw);
+  if(!playerId) return setStatus('رمز غير صالح', false);
+  const now = Date.now();
+  if(busy || (playerId === lastCode && now - lastAt < 2500)) return;
+  busy = true; lastCode = playerId; lastAt = now;
+  setStatus('جارٍ إرسال حضور #' + playerId + '...');
+
+  try{
+    const resp = await fetch(WEB_APP_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        token: API_TOKEN,
+        action: 'markAttendance',
+        playerId,
+        date: today(),
+        session: $('session').value || 'الحصة 1',
+        status: 'حاضر',
+        source: 'QR'
+      })
+    });
+    const res = await resp.json();
+    if(res && res.ok){
+      const rem = res.player && res.player.remainingSessions !== undefined ? ` · متبقي: ${res.player.remainingSessions}` : '';
+      setStatus(`تم تسجيل ${res.playerName || playerId} (${res.session || ''})${rem}`, true);
+      $('manual').value = '';
+    } else {
+      setStatus('تنبيه: ' + (res && res.error ? res.error : 'تعذر التسجيل'), false);
+    }
+  } catch(e){
+    setStatus('خطأ اتصال: تأكد من نشر Web App بصلاحية Anyone', false);
+  } finally {
+    busy = false;
+  }
+}
+
+function startCam(){
+  if(scanner || !window.Html5Qrcode) return;
+  scanner = new Html5Qrcode('reader');
+  scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, decoded => sendScan(decoded))
+    .catch(() => { scanner = null; setStatus('تعذر فتح الكاميرا — راجع أذونات المتصفح', false); });
+}
+function stopCam(){
+  if(!scanner) return;
+  const s = scanner; scanner = null;
+  s.stop().then(() => s.clear()).catch(() => {});
+}
+</script>
+</body>
+</html>
