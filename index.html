@@ -8,19 +8,22 @@
   <style>
     body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#fff;padding:16px}
     .box{max-width:520px;margin:auto;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:16px}
-    h2{margin:0 0 10px;font-size:18px;color:#fca5a5}
+    h2{margin:0 0 6px;font-size:18px;color:#fca5a5}
+    .sub{font-size:12px;color:#94a3b8;margin-bottom:10px}
     .row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
     input,select,button{font:inherit;border-radius:10px;border:0;padding:10px 12px}
     input,select{background:#0f172a;color:#fff;border:1px solid #475569;flex:1;min-width:110px}
     button{background:#c81e1e;color:#fff;font-weight:700;cursor:pointer}
     button.sec{background:#334155}
     #reader{width:100%;margin:10px 0;border-radius:12px;overflow:hidden;background:#0f172a}
-    .status{margin-top:10px;padding:12px;border-radius:12px;background:#0f172a;border:1px solid #475569;font-size:13px;line-height:1.5}
+    .status{margin-top:10px;padding:12px;border-radius:12px;background:#0f172a;border:1px solid #475569;font-size:13px;line-height:1.6}
+    .meta{margin-top:6px;font-size:12px;color:#cbd5e1}
   </style>
 </head>
 <body>
   <div class="box">
     <h2>ماسح QR · TAHADI NEDJMA كرة القدم</h2>
+    <div class="sub" id="grpLabel">الفوج: الكل</div>
     <div class="row">
       <select id="session">
         <option>الحصة 1</option><option>الحصة 2</option><option>الحصة 3</option><option>الحصة 4</option>
@@ -30,12 +33,12 @@
         <option>الحصة 17</option><option>الحصة 18</option><option>الحصة 19</option><option>الحصة 20</option>
         <option>الحصة 21</option><option>الحصة 22</option><option>الحصة 23</option><option>الحصة 24</option>
       </select>
-      <button type="button" onclick="startCam()">تشغيل الكاميرا</button>
+      <button type="button" id="btnStart" onclick="startCam()">تشغيل الكاميرا</button>
       <button type="button" class="sec" onclick="stopCam()">إيقاف</button>
     </div>
     <div id="reader"></div>
-    <form class="row" onsubmit="event.preventDefault(); sendScan(manual.value); return false;">
-      <input id="manual" type="tel" inputmode="numeric" placeholder="أدخل ID اللاعب (مثال: 1 أو PL-...)">
+    <form class="row" onsubmit="event.preventDefault(); sendScan($('manual').value); return false;">
+      <input id="manual" type="text" autocomplete="off" placeholder="أدخل ID اللاعب (مثال: 1 أو PL-...)">
       <button type="submit">تسجيل</button>
     </form>
     <div id="status" class="status">جاهز للمسح.</div>
@@ -48,6 +51,7 @@ const API_TOKEN   = 'ADN_FOOTBALL_TOKEN_2026_CHANGE_ME';
 let scanner = null, busy = false, lastCode = '', lastAt = 0;
 const $ = id => document.getElementById(id);
 const today = () => new Date().toLocaleDateString('en-CA');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 (function initParams(){
   const p = new URLSearchParams(location.search);
@@ -56,12 +60,16 @@ const today = () => new Date().toLocaleDateString('en-CA');
     const opt = [...$('session').options].find(o => o.value === s);
     if (opt) $('session').value = s;
   }
+  const g = p.get('group');
+  if (g && g !== 'ALL' && $('grpLabel')) {
+    $('grpLabel').textContent = 'الفوج: ' + g;
+  }
 })();
 
-function setStatus(msg, ok){
+function setStatus(html, state){
   const el = $('status');
-  el.textContent = msg;
-  el.style.borderColor = ok === true ? '#10b981' : (ok === false ? '#ef4444' : '#475569');
+  el.innerHTML = html;
+  el.style.borderColor = state === 'ok' ? '#10b981' : (state === 'warn' ? '#f59e0b' : (state === 'err' ? '#ef4444' : '#475569'));
 }
 
 function normalizeId(raw){
@@ -74,11 +82,11 @@ function normalizeId(raw){
 
 async function sendScan(raw){
   const playerId = normalizeId(raw);
-  if(!playerId) return setStatus('رمز غير صالح', false);
+  if(!playerId) return setStatus('رمز غير صالح', 'err');
   const now = Date.now();
   if(busy || (playerId === lastCode && now - lastAt < 2500)) return;
   busy = true; lastCode = playerId; lastAt = now;
-  setStatus('جارٍ إرسال حضور #' + playerId + '...');
+  setStatus('جارٍ إرسال حضور #' + esc(playerId) + '...', 'neutral');
 
   try{
     const resp = await fetch(WEB_APP_URL, {
@@ -95,15 +103,29 @@ async function sendScan(raw){
       })
     });
     const res = await resp.json();
+    const p = (res && res.player) || {};
+    const subText = p.subActive === undefined ? '' : (p.subActive ? 'اشتراك نشط' : 'اشتراك منتهي');
+    const remText = p.remainingSessions !== undefined ? ` · متبقي: ${p.remainingSessions}` : '';
+    const timeText = res && res.recordedTime ? ` · 🕒 ${res.recordedTime}` : '';
+
     if(res && res.ok){
-      const rem = res.player && res.player.remainingSessions !== undefined ? ` · متبقي: ${res.player.remainingSessions}` : '';
-      setStatus(`تم تسجيل ${res.playerName || playerId} (${res.session || ''})${rem}`, true);
+      setStatus(
+        `✅ تم تسجيل <b>${esc(res.playerName || playerId)}</b> (${esc(res.session || '')}${esc(timeText)})` +
+        `<div class="meta">${esc(p.groupName || '')} · ${esc(subText)}${esc(remText)}</div>`,
+        'ok'
+      );
       $('manual').value = '';
+    } else if(res && res.duplicate){
+      setStatus(
+        `⚠️ <b>${esc(res.playerName || playerId)}</b> — ${esc(res.error || 'مسجّل مسبقاً اليوم')}` +
+        `<div class="meta">${esc(p.groupName || '')} · ${esc(subText)}${esc(remText)}</div>`,
+        'warn'
+      );
     } else {
-      setStatus('تنبيه: ' + (res && res.error ? res.error : 'تعذر التسجيل'), false);
+      setStatus('تنبيه: ' + esc(res && res.error ? res.error : 'تعذر التسجيل'), 'err');
     }
   } catch(e){
-    setStatus('خطأ اتصال: تأكد من نشر Web App بصلاحية Anyone', false);
+    setStatus('خطأ اتصال: تأكد من نشر Web App بصلاحية Anyone ومن تطابق API_TOKEN', 'err');
   } finally {
     busy = false;
   }
@@ -112,14 +134,23 @@ async function sendScan(raw){
 function startCam(){
   if(scanner || !window.Html5Qrcode) return;
   scanner = new Html5Qrcode('reader');
+  $('btnStart').disabled = true;
   scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, decoded => sendScan(decoded))
-    .catch(() => { scanner = null; setStatus('تعذر فتح الكاميرا — راجع أذونات المتصفح', false); });
+    .catch(() => {
+      scanner = null;
+      $('btnStart').disabled = false;
+      setStatus('تعذر فتح الكاميرا — راجع أذونات المتصفح (HTTPS)', 'err');
+    });
 }
 function stopCam(){
+  $('btnStart').disabled = false;
   if(!scanner) return;
   const s = scanner; scanner = null;
   s.stop().then(() => s.clear()).catch(() => {});
 }
+
+window.addEventListener('pagehide', stopCam);
+window.addEventListener('beforeunload', stopCam);
 </script>
 </body>
 </html>
