@@ -80,6 +80,34 @@ function normalizeId(raw){
   return s.replace(/^PASS-/i, '').trim();
 }
 
+async function postAttendance(payload){
+  const resp = await fetch(WEB_APP_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  });
+  const text = await resp.text();
+  try { return JSON.parse(text); }
+  catch(_){ throw new Error('استجابة غير JSON (HTTP ' + resp.status + ')'); }
+}
+
+async function getAttendanceFallback(payload){
+  const q = new URLSearchParams({
+    action: 'markAttendance',
+    token: payload.token,
+    playerId: payload.playerId,
+    date: payload.date,
+    session: payload.session,
+    status: payload.status,
+    source: payload.source
+  });
+  const resp = await fetch(`${WEB_APP_URL}?${q.toString()}`, { method: 'GET', redirect: 'follow' });
+  const text = await resp.text();
+  try { return JSON.parse(text); }
+  catch(_){ throw new Error('تأكد من نشر Web App بصلاحية Anyone'); }
+}
+
 async function sendScan(raw){
   const playerId = normalizeId(raw);
   if(!playerId) return setStatus('رمز غير صالح', 'err');
@@ -88,21 +116,21 @@ async function sendScan(raw){
   busy = true; lastCode = playerId; lastAt = now;
   setStatus('جارٍ إرسال حضور #' + esc(playerId) + '...', 'neutral');
 
+  const payload = {
+    token: API_TOKEN,
+    action: 'markAttendance',
+    playerId,
+    date: today(),
+    session: $('session').value || 'الحصة 1',
+    status: 'حاضر',
+    source: 'QR'
+  };
+
   try{
-    const resp = await fetch(WEB_APP_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        token: API_TOKEN,
-        action: 'markAttendance',
-        playerId,
-        date: today(),
-        session: $('session').value || 'الحصة 1',
-        status: 'حاضر',
-        source: 'QR'
-      })
-    });
-    const res = await resp.json();
+    let res;
+    try { res = await postAttendance(payload); }
+    catch(_) { res = await getAttendanceFallback(payload); }
+
     const p = (res && res.player) || {};
     const subText = p.subActive === undefined ? '' : (p.subActive ? 'اشتراك نشط' : 'اشتراك منتهي');
     const remText = p.remainingSessions !== undefined ? ` · متبقي: ${p.remainingSessions}` : '';
@@ -125,7 +153,7 @@ async function sendScan(raw){
       setStatus('تنبيه: ' + esc(res && res.error ? res.error : 'تعذر التسجيل'), 'err');
     }
   } catch(e){
-    setStatus('خطأ اتصال: تأكد من نشر Web App بصلاحية Anyone ومن تطابق API_TOKEN', 'err');
+    setStatus('خطأ اتصال: ' + esc(e && e.message ? e.message : 'تأكد من نشر Web App بصلاحية Anyone'), 'err');
   } finally {
     busy = false;
   }
