@@ -235,7 +235,8 @@ function renderResult_(mode, data) {
   const totalSess = Number(info.totalSessions || 0);
   const remSess = info.remainingSessions;
   const remText = totalSess > 0 ? `${remSess ?? 0} / ${totalSess}` : (remSess !== undefined ? String(remSess) : '—');
-  const subActive = !!info.subActive;
+  const hasSubFlag = Object.prototype.hasOwnProperty.call(info, 'subActive');
+  const subActive = hasSubFlag ? !!info.subActive : (totalSess > 0 && Number(remSess ?? 0) > 0);
 
   const photoUrl = resolvePhoto_(info.photo || data.photo || '');
   if (photoUrl) {
@@ -263,7 +264,7 @@ function renderResult_(mode, data) {
     mark.textContent = '!';
     subEl.textContent = 'تسجيل مسبق — مسجّل بالفعل في ' + (data.session || document.getElementById('sessionSelect').value);
     warnEl.style.display = 'block';
-    warnEl.textContent = 'تم تسجيل حضور هذا اللاعب مسبقاً اليوم ولا يُحتسب مرة أخرى.';
+    warnEl.textContent = data.error || 'تم تسجيل حضور هذا اللاعب مسبقاً اليوم ولا يُحتسب مرة أخرى.';
     soundDuplicate();
   } else {
     mark.textContent = '✓';
@@ -279,7 +280,7 @@ function jsonpAttendance_(payload) {
     const timer = setTimeout(() => {
       cleanup();
       reject(new Error('timeout'));
-    }, 9000);
+    }, 18000);
 
     function cleanup() {
       clearTimeout(timer);
@@ -325,22 +326,19 @@ async function sendScan_(rawCode) {
 
   try {
     const res = await jsonpAttendance_({ playerId, date, session, status: 'حاضر', source: 'QR' });
+    const info = (res && res.player) ? res.player : {};
     if (res && res.expiredPrompt) {
       renderResult_('expired', res);
     } else if (res && res.duplicate) {
       renderResult_('dup', res);
     } else if (res && res.ok) {
-      const info = res.player || {};
-      if (info.subActive === false) {
-        renderResult_('expired', res);
-      } else {
-        renderResult_('ok', res);
-      }
+      renderResult_(info.subActive === false ? 'expired' : 'ok', res);
     } else {
       renderResult_('dup', {
         playerId,
-        playerName: res?.playerName || ('#' + playerId),
-        session,
+        playerName: res?.playerName || info.fullName || ('#' + playerId),
+        session: res?.session || session,
+        player: info,
         error: res?.error || 'تعذر التحقق'
       });
     }
