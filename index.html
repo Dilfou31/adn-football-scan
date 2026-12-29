@@ -3,224 +3,370 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>ADN FOOTBALL QR SCAN</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ADN Football Scan">
+  <title>ماسح QR · TAHADI NEDJMA كرة القدم</title>
+  <link rel="icon" type="image/png" href="https://drive.google.com/thumbnail?id=1gAjFUzkxDzIPMCsMfhTLelH2O0eYUkPm&sz=w512">
+  <link rel="apple-touch-icon" href="https://drive.google.com/thumbnail?id=1gAjFUzkxDzIPMCsMfhTLelH2O0eYUkPm&sz=w512">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <style>
-    body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#fff;padding:16px}
-    .box{max-width:520px;margin:auto;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:16px}
-    h2{margin:0 0 6px;font-size:18px;color:#fca5a5}
-    .sub{font-size:12px;color:#94a3b8;margin-bottom:10px}
-    .row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
-    input,select,button{font:inherit;border-radius:10px;border:0;padding:10px 12px}
-    input,select{background:#0f172a;color:#fff;border:1px solid #475569;flex:1;min-width:110px}
-    button{background:#c81e1e;color:#fff;font-weight:700;cursor:pointer}
-    button.sec{background:#334155}
-    #reader{width:100%;margin:10px 0;border-radius:12px;overflow:hidden;background:#0f172a}
-    .status{margin-top:10px;padding:12px;border-radius:12px;background:#0f172a;border:1px solid #475569;font-size:13px;line-height:1.6}
-    .meta{margin-top:6px;font-size:12px;color:#cbd5e1}
+    :root{
+      --bg:#0b1120;--card:#111827;--line:#263248;--text:#f8fafc;--muted:#94a3b8;
+      --red:#dc2626;--green:#10b981;--amber:#f59e0b;
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{
+      margin:0;min-height:100vh;background:radial-gradient(circle at top,#1e293b 0%,var(--bg) 60%);
+      color:var(--text);font-family:'Cairo',Arial,sans-serif;padding:16px 12px 32px;
+      display:flex;justify-content:center;align-items:flex-start;
+    }
+    .wrap{width:100%;max-width:480px}
+    .panel{
+      background:rgba(17,24,39,.95);border:1px solid var(--line);border-radius:22px;
+      padding:18px;box-shadow:0 18px 40px rgba(0,0,0,.45);
+    }
+    .head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+    .brand{display:flex;align-items:center;gap:10px}
+    .brand img{width:46px;height:46px;border-radius:50%;border:2px solid #ef4444;background:#fff;object-fit:cover}
+    .brand h1{margin:0;font-size:16px;font-weight:900}
+    .brand small{display:block;color:var(--muted);font-size:11px}
+    .grp-badge{background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:12px;padding:5px 10px;font-size:11px;font-weight:800;color:#e2e8f0;white-space:nowrap}
+
+    .controls{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-bottom:10px}
+    select,input{
+      width:100%;padding:11px 12px;border-radius:12px;border:1px solid #334155;
+      background:#0f172a;color:#fff;font-family:inherit;font-size:14px;outline:none;
+    }
+    .btn{
+      border:0;border-radius:12px;padding:11px 14px;font-family:inherit;font-weight:800;
+      font-size:13px;cursor:pointer;color:#fff;background:linear-gradient(135deg,#dc2626,#991b1b);
+      white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    }
+    .btn.sec{background:#1e293b;border:1px solid #334155;color:#e2e8f0}
+    .btn.ok{background:linear-gradient(135deg,#059669,#047857)}
+    .manual-row{display:flex;gap:8px;margin-top:8px}
+    .manual-row input{flex:1;min-width:0}
+
+    #reader{width:100%;margin:10px 0;border-radius:16px;overflow:hidden;border:1px solid #334155;display:none}
+    #reader.open{display:block}
+
+    .status-box{
+      margin-top:14px;border-radius:18px;padding:16px;border:2px solid var(--line);
+      background:#0f172a;text-align:center;display:none;
+    }
+    .status-box.ok{border-color:var(--green);background:rgba(16,185,129,.10)}
+    .status-box.dup{border-color:var(--amber);background:rgba(245,158,11,.12)}
+    .status-box.expired{border-color:var(--red);background:rgba(220,38,38,.16);animation:pulseErr .45s ease 2}
+    @keyframes pulseErr{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
+
+    .big-mark{
+      width:78px;height:78px;margin:0 auto 10px;border-radius:50%;
+      display:grid;place-items:center;font-size:44px;font-weight:900;line-height:1;
+    }
+    .ok .big-mark{background:rgba(16,185,129,.22);color:#34d399;border:2px solid #10b981}
+    .dup .big-mark{background:rgba(245,158,11,.22);color:#fbbf24;border:2px solid #f59e0b}
+    .expired .big-mark{background:rgba(220,38,38,.28);color:#f87171;border:3px solid #ef4444;font-size:50px}
+
+    .player-name{font-size:20px;font-weight:900;margin:4px 0}
+    .status-sub{font-size:13px;font-weight:800;margin-bottom:10px}
+    .meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:right}
+    .meta-cell{background:rgba(15,23,42,.75);border:1px solid #334155;border-radius:12px;padding:9px 10px}
+    .meta-cell small{display:block;color:var(--muted);font-size:10.5px}
+    .meta-cell b{display:block;font-size:13px;margin-top:2px}
+    .warn-note{
+      margin-top:10px;padding:9px 12px;border-radius:12px;
+      background:rgba(220,38,38,.25);border:1px solid #f87171;color:#fecaca;
+      font-size:12.5px;font-weight:800;display:none;
+    }
   </style>
 </head>
 <body>
-  <div class="box">
-    <h2>ماسح QR · TAHADI NEDJMA كرة القدم</h2>
-    <div class="sub" id="grpLabel">الفوج: الكل</div>
-    <div class="row">
-      <select id="session">
+<div class="wrap">
+  <div class="panel">
+    <div class="head">
+      <div class="brand">
+        <img src="https://drive.google.com/thumbnail?id=1gAjFUzkxDzIPMCsMfhTLelH2O0eYUkPm&sz=w512" alt="ADN">
+        <div>
+          <h1>ماسح QR · TAHADI NEDJMA كرة القدم</h1>
+          <small>تسجيل حضور فوري ومراقبة الاشتراكات</small>
+        </div>
+      </div>
+      <div class="grp-badge" id="groupBadge">الفوج: الكل</div>
+    </div>
+
+    <div class="controls">
+      <select id="sessionSelect">
         <option>الحصة 1</option><option>الحصة 2</option><option>الحصة 3</option><option>الحصة 4</option>
         <option>الحصة 5</option><option>الحصة 6</option><option>الحصة 7</option><option>الحصة 8</option>
         <option>الحصة 9</option><option>الحصة 10</option><option>الحصة 11</option><option>الحصة 12</option>
         <option>الحصة 13</option><option>الحصة 14</option><option>الحصة 15</option><option>الحصة 16</option>
-        <option>الحصة 17</option><option>الحصة 18</option><option>الحصة 19</option><option>الحصة 20</option>
-        <option>الحصة 21</option><option>الحصة 22</option><option>الحصة 23</option><option>الحصة 24</option>
       </select>
-      <button type="button" id="btnStart" onclick="startCam()">تشغيل الكاميرا</button>
-      <button type="button" class="sec" onclick="stopCam()">إيقاف</button>
+      <button type="button" class="btn" id="btnCam" onclick="toggleCam()">تشغيل الكاميرا</button>
+      <button type="button" class="btn sec" onclick="stopCam()">إيقاف</button>
     </div>
-    <div id="reader"></div>
-    <form class="row" onsubmit="event.preventDefault(); sendScan($('manual').value); return false;">
-      <input id="manual" type="text" autocomplete="off" placeholder="أدخل ID اللاعب (مثال: 1 أو PL-...)">
-      <button type="submit">تسجيل</button>
+
+    <form class="manual-row" onsubmit="event.preventDefault(); submitManual();">
+      <input id="manualId" type="text" autocomplete="off" placeholder="أدخل ID اللاعب (مثال: 1 أو PL-...)">
+      <button type="submit" class="btn ok" id="btnSubmit">تسجيل</button>
     </form>
-    <div id="status" class="status">جاهز للمسح.</div>
+
+    <div id="reader"></div>
+
+    <div class="status-box" id="statusBox">
+      <div class="big-mark" id="bigMark">✓</div>
+      <div class="player-name" id="playerName">—</div>
+      <div class="status-sub" id="statusSub">—</div>
+      <div class="meta-grid">
+        <div class="meta-cell"><small>رقم اللاعب</small><b id="metaId">—</b></div>
+        <div class="meta-cell"><small>الفوج</small><b id="metaGroup">—</b></div>
+        <div class="meta-cell"><small>الحصص المتبقية</small><b id="metaRemaining">—</b></div>
+        <div class="meta-cell"><small>حالة الاشتراك</small><b id="metaSubState">—</b></div>
+      </div>
+      <div class="warn-note" id="warnNote"></div>
+    </div>
   </div>
+</div>
 
 <script>
-const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzk4kymni8D1-uAhOtmkm79jmojPNqEUkEPz9qf0hSBujWFb04Uqefs3jjP-j7lkJNN0A/exec';
-const API_TOKEN   = 'ADN_FOOTBALL_TOKEN_2026_CHANGE_ME';
+const API_URL = 'https://script.google.com/macros/s/AKfycbz-REPLACE_WITH_YOUR_DEPLOYMENT_ID/exec';
+const API_TOKEN = 'ADN_FOOTBALL_SCAN_2026';
 
-let scanner = null, busy = false, lastCode = '', lastAt = 0;
-const $ = id => document.getElementById(id);
-const today = () => new Date().toLocaleDateString('en-CA');
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let qrScanner = null;
+let lastScanMap = new Map();
+let audioCtx = null;
 
-(function initParams(){
-  const p = new URLSearchParams(location.search);
-  const s = p.get('session');
-  if (s && $('session')) {
-    const opt = [...$('session').options].find(o => o.value === s);
-    if (opt) $('session').value = s;
-  }
-  const g = p.get('group');
-  if (g && g !== 'ALL' && $('grpLabel')) {
-    $('grpLabel').textContent = 'الفوج: ' + g;
-  }
-})();
+const qs = new URLSearchParams(location.search);
+const initSession = qs.get('session');
+const initGroup = qs.get('group') || 'ALL';
+if (initSession) document.getElementById('sessionSelect').value = initSession;
+document.getElementById('groupBadge').textContent = 'الفوج: ' + (initGroup === 'ALL' ? 'الكل' : initGroup);
 
-function setStatus(html, state){
-  const el = $('status');
-  el.innerHTML = html;
-  el.style.borderColor = state === 'ok' ? '#10b981' : (state === 'warn' ? '#f59e0b' : (state === 'err' ? '#ef4444' : '#475569'));
+function ensureAudio_() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!audioCtx) audioCtx = new Ctx();
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return audioCtx;
 }
 
-function normalizeId(raw){
+function playTone_(freq, duration, delay = 0, type = 'sine', gainVal = 0.25) {
+  const ctx = ensureAudio_();
+  if (!ctx) return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  const start = ctx.currentTime + delay;
+  gain.gain.setValueAtTime(0.001, start);
+  gain.gain.exponentialRampToValueAtTime(gainVal, start + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(start);
+  osc.stop(start + duration + 0.03);
+}
+
+function soundOk() {
+  playTone_(880, 0.14, 0, 'sine', 0.22);
+  playTone_(1174, 0.18, 0.14, 'sine', 0.22);
+}
+
+function soundDuplicate() {
+  playTone_(520, 0.16, 0, 'triangle', 0.25);
+  playTone_(520, 0.16, 0.20, 'triangle', 0.25);
+}
+
+function soundExpired() {
+  playTone_(240, 0.28, 0, 'sawtooth', 0.35);
+  playTone_(190, 0.36, 0.30, 'sawtooth', 0.35);
+}
+
+function normalizeId_(raw) {
   let s = String(raw || '').trim();
-  try{ const o = JSON.parse(s); if(o && o.id) s = String(o.id).trim(); }catch(_){}
-  if(s.includes('scan=')) s = s.split('scan=').pop().split('&')[0].trim();
-  else if(s.includes('|')) s = s.split('|').pop().trim();
-  return s.replace(/^PASS-/i, '').trim();
+  if (!s) return '';
+  try { const o = JSON.parse(s); if (o && o.id) s = String(o.id).trim(); } catch (_) {}
+  if (s.includes('scan=')) s = s.split('scan=').pop().split('&')[0].trim();
+  else if (s.includes('|')) s = s.split('|').pop().trim();
+  s = s.replace(/^PASS-/i, '').trim();
+  if (/^\d+$/.test(s)) s = String(Number(s));
+  return s;
 }
 
-function jsonpAttendance(payload){
+function todayStr_() {
+  return new Date().toLocaleDateString('en-CA');
+}
+
+function renderResult_(mode, data) {
+  const box = document.getElementById('statusBox');
+  const mark = document.getElementById('bigMark');
+  const nameEl = document.getElementById('playerName');
+  const subEl = document.getElementById('statusSub');
+  const warnEl = document.getElementById('warnNote');
+
+  box.style.display = 'block';
+  box.className = 'status-box ' + mode;
+  warnEl.style.display = 'none';
+
+  const info = data.player || {};
+  const playerId = info.playerId || data.playerId || '—';
+  const fullName = data.playerName || info.fullName || ('لاعب #' + playerId);
+  const groupName = info.groupName || data.groupName || '—';
+  const totalSess = Number(info.totalSessions || 0);
+  const remSess = info.remainingSessions;
+  const remText = totalSess > 0 ? `${remSess ?? 0} / ${totalSess}` : (remSess !== undefined ? String(remSess) : '—');
+  const subActive = !!info.subActive;
+
+  nameEl.textContent = fullName;
+  document.getElementById('metaId').textContent = '#' + playerId;
+  document.getElementById('metaGroup').textContent = groupName;
+  document.getElementById('metaRemaining').textContent = remText;
+  document.getElementById('metaSubState').textContent = subActive ? 'نشط' : 'منتهي / غير مسدد';
+
+  if (mode === 'expired') {
+    mark.textContent = '✕';
+    subEl.textContent = '⚠️ تنبيه: اشتراك اللاعب منتهي';
+    warnEl.style.display = 'block';
+    warnEl.textContent = 'اشتراك اللاعب منتهي — يرجى التجديد أو مراجعة الإدارة قبل السماح بالدخول.';
+    soundExpired();
+  } else if (mode === 'dup') {
+    mark.textContent = '!';
+    subEl.textContent = 'تسجيل مسبق — مسجّل بالفعل في ' + (data.session || document.getElementById('sessionSelect').value);
+    warnEl.style.display = 'block';
+    warnEl.textContent = 'تم تسجيل حضور هذا اللاعب مسبقاً اليوم ولا يُحتسب مرة أخرى.';
+    soundDuplicate();
+  } else {
+    mark.textContent = '✓';
+    subEl.textContent = `تم تسجيل الحضور (${data.session || document.getElementById('sessionSelect').value})`;
+    soundOk();
+  }
+}
+
+function jsonpAttendance_(payload) {
   return new Promise((resolve, reject) => {
-    const cbName = 'adnCb_' + Date.now() + '_' + Math.floor(Math.random() * 1e5);
-    let script = null;
-    const cleanup = () => {
-      clearTimeout(timer);
-      try { delete window[cbName]; } catch(_) { window[cbName] = undefined; }
-      if (script && script.parentNode) script.remove();
-    };
+    const cbName = 'adnCb_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
+    const script = document.createElement('script');
     const timer = setTimeout(() => {
       cleanup();
-      reject(new Error('انتهت مهلة الاتصال'));
-    }, 12000);
+      reject(new Error('timeout'));
+    }, 9000);
 
-    window[cbName] = data => {
+    function cleanup() {
+      clearTimeout(timer);
+      try { delete window[cbName]; } catch (_) {}
+      if (script.parentNode) script.parentNode.removeChild(script);
+    }
+
+    window[cbName] = res => {
       cleanup();
-      resolve(data);
+      resolve(res);
     };
 
     const q = new URLSearchParams({
       action: 'markAttendance',
-      token: payload.token,
+      token: API_TOKEN,
       playerId: payload.playerId,
       date: payload.date,
       session: payload.session,
       status: payload.status,
       source: payload.source,
-      callback: cbName
+      callback: cbName,
+      _t: String(Date.now())
     });
-
-    script = document.createElement('script');
-    script.src = `${WEB_APP_URL}?${q.toString()}`;
-    script.onerror = () => {
-      cleanup();
-      reject(new Error('تعذر تحميل استجابة السكربت'));
-    };
+    script.src = API_URL + '?' + q.toString();
+    script.onerror = () => { cleanup(); reject(new Error('jsonp_error')); };
     document.body.appendChild(script);
   });
 }
 
-async function postAttendance(payload){
-  const resp = await fetch(WEB_APP_URL, {
-    method: 'POST',
-    redirect: 'follow',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload)
-  });
-  const text = await resp.text();
-  try { return JSON.parse(text); }
-  catch(_){ throw new Error('استجابة غير JSON (HTTP ' + resp.status + ')'); }
-}
+async function sendScan_(rawCode) {
+  const playerId = normalizeId_(rawCode);
+  if (!playerId) return;
 
-async function getAttendanceFallback(payload){
-  const q = new URLSearchParams({
-    action: 'markAttendance',
-    token: payload.token,
-    playerId: payload.playerId,
-    date: payload.date,
-    session: payload.session,
-    status: payload.status,
-    source: payload.source
-  });
-  await fetch(`${WEB_APP_URL}?${q.toString()}`, { method: 'GET', mode: 'no-cors' });
-  return { ok: true, playerName: '#' + payload.playerId, session: payload.session };
-}
-
-async function sendScan(raw){
-  const playerId = normalizeId(raw);
-  if(!playerId) return setStatus('رمز غير صالح', 'err');
+  const session = document.getElementById('sessionSelect').value;
+  const date = todayStr_();
+  const dedupKey = `${date}|${session}|${playerId}`;
   const now = Date.now();
-  if(busy || (playerId === lastCode && now - lastAt < 2500)) return;
-  busy = true; lastCode = playerId; lastAt = now;
-  setStatus('جارٍ إرسال حضور #' + esc(playerId) + '...', 'neutral');
+  if (lastScanMap.has(dedupKey) && (now - lastScanMap.get(dedupKey)) < 4000) return;
+  lastScanMap.set(dedupKey, now);
 
-  const payload = {
-    token: API_TOKEN,
-    action: 'markAttendance',
-    playerId,
-    date: today(),
-    session: $('session').value || 'الحصة 1',
-    status: 'حاضر',
-    source: 'QR'
-  };
+  const btn = document.getElementById('btnSubmit');
+  btn.disabled = true;
 
-  try{
-    let res;
-    try {
-      res = await jsonpAttendance(payload);
-    } catch(_) {
-      try { res = await postAttendance(payload); }
-      catch(__) { res = await getAttendanceFallback(payload); }
-    }
-
-    const p = (res && res.player) || {};
-    const subText = p.subActive === undefined ? '' : (p.subActive ? 'اشتراك نشط' : 'اشتراك منتهي');
-    const remText = p.remainingSessions !== undefined ? ` · متبقي: ${p.remainingSessions}` : '';
-    const timeText = res && res.recordedTime ? ` · 🕒 ${res.recordedTime}` : '';
-
-    if(res && res.ok){
-      setStatus(
-        `✅ تم تسجيل <b>${esc(res.playerName || playerId)}</b> (${esc(res.session || '')}${esc(timeText)})` +
-        `<div class="meta">${esc(p.groupName || '')} · ${esc(subText)}${esc(remText)}</div>`,
-        'ok'
-      );
-      $('manual').value = '';
-    } else if(res && res.duplicate){
-      setStatus(
-        `⚠️ <b>${esc(res.playerName || playerId)}</b> — ${esc(res.error || 'مسجّل مسبقاً اليوم')}` +
-        `<div class="meta">${esc(p.groupName || '')} · ${esc(subText)}${esc(remText)}</div>`,
-        'warn'
-      );
+  try {
+    const res = await jsonpAttendance_({ playerId, date, session, status: 'حاضر', source: 'QR' });
+    if (res && res.expiredPrompt) {
+      renderResult_('expired', res);
+    } else if (res && res.duplicate) {
+      renderResult_('dup', res);
+    } else if (res && res.ok) {
+      const info = res.player || {};
+      if (info.subActive === false) {
+        renderResult_('expired', res);
+      } else {
+        renderResult_('ok', res);
+      }
     } else {
-      setStatus('تنبيه: ' + esc(res && res.error ? res.error : 'تعذر التسجيل'), 'err');
+      renderResult_('dup', { playerId, playerName: res?.playerName || ('#' + playerId), session, error: res?.error || 'تعذر التحقق' });
     }
-  } catch(e){
-    setStatus('خطأ اتصال: ' + esc(e && e.message ? e.message : 'تأكد من نشر Web App بصلاحية Anyone'), 'err');
+  } catch (_) {
+    // Fallback في حال لم يُنشر دعم JSONP بعد في Apps Script
+    const q = new URLSearchParams({
+      action: 'markAttendance', token: API_TOKEN, playerId, date, session, status: 'حاضر', source: 'QR'
+    });
+    fetch(API_URL + '?' + q.toString(), { mode: 'no-cors' }).catch(() => {});
+    renderResult_('dup', {
+      playerId,
+      playerName: '#' + playerId,
+      session,
+      error: 'وضع احتياطي — حدّث نشر Apps Script لإظهار الاسم والحصص'
+    });
   } finally {
-    busy = false;
+    btn.disabled = false;
   }
 }
 
-function startCam(){
-  if(scanner || !window.Html5Qrcode) return;
-  scanner = new Html5Qrcode('reader');
-  $('btnStart').disabled = true;
-  scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, decoded => sendScan(decoded))
-    .catch(() => {
-      scanner = null;
-      $('btnStart').disabled = false;
-      setStatus('تعذر فتح الكاميرا — راجع أذونات المتصفح (HTTPS)', 'err');
-    });
-}
-function stopCam(){
-  $('btnStart').disabled = false;
-  if(!scanner) return;
-  const s = scanner; scanner = null;
-  s.stop().then(() => s.clear()).catch(() => {});
+function submitManual() {
+  const inp = document.getElementById('manualId');
+  const val = inp.value.trim();
+  if (!val) return;
+  sendScan_(val);
+  inp.value = '';
+  inp.focus();
 }
 
-window.addEventListener('pagehide', stopCam);
-window.addEventListener('beforeunload', stopCam);
+async function toggleCam() {
+  const reader = document.getElementById('reader');
+  if (qrScanner) { await stopCam(); return; }
+  if (!window.Html5Qrcode) return;
+  ensureAudio_();
+  reader.classList.add('open');
+  qrScanner = new Html5Qrcode('reader');
+  document.getElementById('btnCam').textContent = 'إيقاف الكاميرا';
+  try {
+    await qrScanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 230, height: 230 } },
+      decoded => sendScan_(decoded)
+    );
+  } catch (_) {
+    await stopCam();
+  }
+}
+
+async function stopCam() {
+  const reader = document.getElementById('reader');
+  document.getElementById('btnCam').textContent = 'تشغيل الكاميرا';
+  if (qrScanner) {
+    const s = qrScanner;
+    qrScanner = null;
+    try { await s.stop(); await s.clear(); } catch (_) {}
+  }
+  reader.innerHTML = '';
+  reader.classList.remove('open');
+}
 </script>
 </body>
 </html>
