@@ -15,7 +15,7 @@
   <style>
     :root{
       --bg:#0b1120;--card:#111827;--line:#263248;--text:#f8fafc;--muted:#94a3b8;
-      --red:#dc2626;--green:#10b981;--amber:#f59e0b;
+      --red:#dc2626;--green:#10b981;--amber:#f59e0b;--indigo:#6366f1;
     }
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
     body{
@@ -47,6 +47,7 @@
     }
     .btn.sec{background:#1e293b;border:1px solid #334155;color:#e2e8f0}
     .btn.ok{background:linear-gradient(135deg,#059669,#047857)}
+    .btn.defer{background:linear-gradient(135deg,#4f46e5,#3730a3)}
     .manual-row{display:flex;gap:8px;margin-top:8px}
     .manual-row input{flex:1;min-width:0}
 
@@ -60,6 +61,7 @@
     .status-box.ok{border-color:var(--green);background:rgba(16,185,129,.10)}
     .status-box.dup{border-color:var(--amber);background:rgba(245,158,11,.12)}
     .status-box.expired{border-color:var(--red);background:rgba(220,38,38,.16);animation:pulseErr .45s ease 2}
+    .status-box.deferred{border-color:var(--indigo);background:rgba(99,102,241,.14)}
     @keyframes pulseErr{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
 
     .player-photo{
@@ -74,6 +76,7 @@
     .ok .big-mark{background:rgba(16,185,129,.22);color:#34d399;border:2px solid #10b981}
     .dup .big-mark{background:rgba(245,158,11,.22);color:#fbbf24;border:2px solid #f59e0b}
     .expired .big-mark{background:rgba(220,38,38,.28);color:#f87171;border:3px solid #ef4444;font-size:50px}
+    .deferred .big-mark{background:rgba(99,102,241,.25);color:#a5b4fc;border:2px solid #6366f1;font-size:36px}
 
     .player-name{font-size:20px;font-weight:900;margin:4px 0}
     .status-sub{font-size:13px;font-weight:800;margin-bottom:10px}
@@ -86,6 +89,8 @@
       background:rgba(220,38,38,.25);border:1px solid #f87171;color:#fecaca;
       font-size:12.5px;font-weight:800;display:none;
     }
+    .action-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;display:none}
+    .action-row.open{display:grid}
   </style>
 </head>
 <body>
@@ -108,6 +113,8 @@
         <option>الحصة 5</option><option>الحصة 6</option><option>الحصة 7</option><option>الحصة 8</option>
         <option>الحصة 9</option><option>الحصة 10</option><option>الحصة 11</option><option>الحصة 12</option>
         <option>الحصة 13</option><option>الحصة 14</option><option>الحصة 15</option><option>الحصة 16</option>
+        <option>الحصة 17</option><option>الحصة 18</option><option>الحصة 19</option><option>الحصة 20</option>
+        <option>الحصة 21</option><option>الحصة 22</option><option>الحصة 23</option><option>الحصة 24</option>
       </select>
       <button type="button" class="btn" id="btnCam" onclick="toggleCam()">تشغيل الكاميرا</button>
       <button type="button" class="btn sec" onclick="stopCam()">إيقاف</button>
@@ -132,6 +139,10 @@
         <div class="meta-cell"><small>حالة الاشتراك</small><b id="metaSubState">—</b></div>
       </div>
       <div class="warn-note" id="warnNote"></div>
+      <div class="action-row" id="expiredActions">
+        <button type="button" class="btn defer" id="btnDeferred" onclick="confirmDeferredScan()">⏳ دخول مؤجل</button>
+        <button type="button" class="btn sec" onclick="dismissExpiredScan()">✖ عدم الاحتساب</button>
+      </div>
     </div>
   </div>
 </div>
@@ -143,11 +154,14 @@ const API_TOKEN = 'ADN_FOOTBALL_TOKEN_2026_CHANGE_ME';
 let qrScanner = null;
 let lastScanMap = new Map();
 let audioCtx = null;
+let pendingExpiredCtx = null;
 
 const qs = new URLSearchParams(location.search);
 const initSession = qs.get('session');
 const initGroup = qs.get('group') || 'ALL';
-if (initSession) document.getElementById('sessionSelect').value = initSession;
+if (initSession && [...document.getElementById('sessionSelect').options].some(o => o.value === initSession)) {
+  document.getElementById('sessionSelect').value = initSession;
+}
 document.getElementById('groupBadge').textContent = 'الفوج: ' + (initGroup === 'ALL' ? 'الكل' : initGroup);
 
 function ensureAudio_() {
@@ -175,9 +189,20 @@ function playTone_(freq, duration, delay = 0, type = 'sine', gainVal = 0.25) {
   osc.stop(start + duration + 0.03);
 }
 
-function soundOk() { playTone_(880, 0.14, 0, 'sine', 0.22); playTone_(1174, 0.18, 0.14, 'sine', 0.22); }
-function soundDuplicate() { playTone_(520, 0.16, 0, 'triangle', 0.25); playTone_(520, 0.16, 0.20, 'triangle', 0.25); }
-function soundExpired() { playTone_(240, 0.28, 0, 'sawtooth', 0.35); playTone_(190, 0.36, 0.30, 'sawtooth', 0.35); }
+function soundOk() {
+  playTone_(880, 0.14, 0, 'sine', 0.22);
+  playTone_(1174, 0.18, 0.14, 'sine', 0.22);
+}
+
+function soundDuplicate() {
+  playTone_(520, 0.16, 0, 'triangle', 0.25);
+  playTone_(520, 0.16, 0.20, 'triangle', 0.25);
+}
+
+function soundExpired() {
+  playTone_(240, 0.28, 0, 'sawtooth', 0.35);
+  playTone_(190, 0.36, 0.30, 'sawtooth', 0.35);
+}
 
 function normalizeId_(raw) {
   let s = String(raw || '').trim();
@@ -200,9 +225,23 @@ function resolvePhoto_(rawPhoto) {
   if (s.startsWith('data:image/')) return s;
   const m = s.match(/\/d\/([a-zA-Z0-9_-]{10,})|[?&]id=([a-zA-Z0-9_-]{10,})/);
   const id = m ? (m[1] || m[2]) : (/^[a-zA-Z0-9_-]{15,}$/.test(s) ? s : '');
-  if (id) return 'https://drive.google.com/thumbnail?id=' + id + '&sz=w400';
+  if (id) return 'https://lh3.googleusercontent.com/d/' + id + '=s400';
   if (s.startsWith('http://') || s.startsWith('https://')) return s;
   return '';
+}
+
+function dismissExpiredScan() {
+  pendingExpiredCtx = null;
+  document.getElementById('expiredActions').classList.remove('open');
+  document.getElementById('statusBox').style.display = 'none';
+}
+
+function confirmDeferredScan() {
+  if (!pendingExpiredCtx) return;
+  const ctx = pendingExpiredCtx;
+  pendingExpiredCtx = null;
+  document.getElementById('expiredActions').classList.remove('open');
+  sendScan_(ctx.playerId, { allowExpiredEntry: true, bypassDedup: true, date: ctx.date, session: ctx.session });
 }
 
 function renderResult_(mode, data) {
@@ -212,10 +251,12 @@ function renderResult_(mode, data) {
   const nameEl = document.getElementById('playerName');
   const subEl = document.getElementById('statusSub');
   const warnEl = document.getElementById('warnNote');
+  const expActions = document.getElementById('expiredActions');
 
   box.style.display = 'block';
   box.className = 'status-box ' + mode;
   warnEl.style.display = 'none';
+  expActions.classList.remove('open');
 
   const info = data.player || {};
   const playerId = info.playerId || data.playerId || '—';
@@ -247,8 +288,18 @@ function renderResult_(mode, data) {
     mark.textContent = '✕';
     subEl.textContent = '⚠️ تنبيه: اشتراك اللاعب منتهي';
     warnEl.style.display = 'block';
-    warnEl.textContent = data.error || 'اشتراك اللاعب منتهي — يرجى التجديد أو مراجعة الإدارة قبل السماح بالدخول.';
+    warnEl.textContent = 'اشتراك اللاعب منتهي — اختر دخولاً مؤجلاً (يُخصم عند التجديد) أو عدم الاحتساب.';
+    expActions.classList.add('open');
     soundExpired();
+  } else if (mode === 'deferred') {
+    mark.textContent = '⏳';
+    subEl.textContent = `تم تسجيل دخول مؤجل (${data.session || document.getElementById('sessionSelect').value})`;
+    warnEl.style.display = 'block';
+    warnEl.style.background = 'rgba(99,102,241,.22)';
+    warnEl.style.borderColor = '#818cf8';
+    warnEl.style.color = '#e0e7ff';
+    warnEl.textContent = 'سيتم خصم هذه الحصة تلقائياً عند تسجيل الاشتراك القادم.';
+    soundOk();
   } else if (mode === 'dup') {
     mark.textContent = '!';
     subEl.textContent = 'تسجيل مسبق — مسجّل بالفعل في ' + (data.session || document.getElementById('sessionSelect').value);
@@ -262,50 +313,14 @@ function renderResult_(mode, data) {
   }
 }
 
-async function postAttendance_(payload) {
-  const res = await fetch(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({
-      token: API_TOKEN,
-      action: 'markAttendance',
-      playerId: payload.playerId,
-      date: payload.date,
-      session: payload.session,
-      status: payload.status,
-      source: payload.source
-    }),
-    redirect: 'follow',
-    cache: 'no-store'
-  });
-  if (!res.ok) throw new Error('http_' + res.status);
-  const txt = await res.text();
-  return JSON.parse(txt);
-}
-
 function jsonpAttendance_(payload) {
-  const baseParams = new URLSearchParams({
-    action: 'markAttendance',
-    token: API_TOKEN,
-    playerId: payload.playerId,
-    date: payload.date,
-    session: payload.session,
-    status: payload.status,
-    source: payload.source,
-    _t: String(Date.now())
-  });
-
   return new Promise((resolve, reject) => {
     const cbName = 'adnCb_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
     const script = document.createElement('script');
-    let settled = false;
-
     const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
       cleanup();
-      reject(new Error('jsonp_timeout'));
-    }, 15000);
+      reject(new Error('timeout'));
+    }, 18000);
 
     function cleanup() {
       clearTimeout(timer);
@@ -314,56 +329,56 @@ function jsonpAttendance_(payload) {
     }
 
     window[cbName] = res => {
-      if (settled) return;
-      settled = true;
       cleanup();
       resolve(res);
     };
 
-    const q = new URLSearchParams(baseParams);
-    q.set('callback', cbName);
+    const q = new URLSearchParams({
+      action: 'markAttendance',
+      token: API_TOKEN,
+      playerId: payload.playerId,
+      date: payload.date,
+      session: payload.session,
+      status: payload.status,
+      source: payload.source,
+      allowExpiredEntry: payload.allowExpiredEntry ? 'true' : 'false',
+      callback: cbName,
+      _t: String(Date.now())
+    });
     script.src = API_URL + '?' + q.toString();
-    script.onerror = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(new Error('jsonp_error'));
-    };
+    script.onerror = () => { cleanup(); reject(new Error('jsonp_error')); };
     document.body.appendChild(script);
   });
 }
 
-async function sendScan_(rawCode) {
+async function sendScan_(rawCode, opts = {}) {
   const playerId = normalizeId_(rawCode);
   if (!playerId) return;
 
-  const session = document.getElementById('sessionSelect').value;
-  const date = todayStr_();
+  const session = opts.session || document.getElementById('sessionSelect').value;
+  const date = opts.date || todayStr_();
+  const allowExpiredEntry = !!opts.allowExpiredEntry;
   const dedupKey = `${date}|${session}|${playerId}`;
   const now = Date.now();
-  if (lastScanMap.has(dedupKey) && (now - lastScanMap.get(dedupKey)) < 4000) return;
+  if (!opts.bypassDedup && lastScanMap.has(dedupKey) && (now - lastScanMap.get(dedupKey)) < 4000) return;
   lastScanMap.set(dedupKey, now);
 
   const btn = document.getElementById('btnSubmit');
+  const defBtn = document.getElementById('btnDeferred');
   btn.disabled = true;
-
-  const payload = { playerId, date, session, status: 'حاضر', source: 'QR' };
+  if (defBtn) defBtn.disabled = true;
 
   try {
-    let res = null;
-    try {
-      res = await postAttendance_(payload);
-    } catch (_) {
-      res = await jsonpAttendance_(payload);
-    }
-
+    const res = await jsonpAttendance_({ playerId, date, session, status: 'حاضر', source: 'QR', allowExpiredEntry });
     const info = (res && res.player) ? res.player : {};
-    if (res && res.expiredPrompt) {
+    if (res && res.expiredPrompt && !allowExpiredEntry) {
+      pendingExpiredCtx = { playerId, date, session };
       renderResult_('expired', res);
     } else if (res && res.duplicate) {
       renderResult_('dup', res);
     } else if (res && res.ok) {
-      renderResult_(info.subActive === false ? 'expired' : 'ok', res);
+      const mode = (res.deferred || res.status === 'مؤجل') ? 'deferred' : (info.subActive === false ? 'expired' : 'ok');
+      renderResult_(mode, res);
     } else {
       renderResult_('dup', {
         playerId,
@@ -378,10 +393,11 @@ async function sendScan_(rawCode) {
       playerId,
       playerName: '#' + playerId,
       session,
-      error: 'تعذر الاتصال بـ Apps Script (' + (err && err.message ? err.message : 'network') + ')'
+      error: 'تعذر الاتصال بـ Apps Script (' + (err && err.message ? err.message : 'JSONP') + ')'
     });
   } finally {
     btn.disabled = false;
+    if (defBtn) defBtn.disabled = false;
   }
 }
 
