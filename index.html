@@ -262,6 +262,27 @@ function renderResult_(mode, data) {
   }
 }
 
+async function postAttendance_(payload) {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      token: API_TOKEN,
+      action: 'markAttendance',
+      playerId: payload.playerId,
+      date: payload.date,
+      session: payload.session,
+      status: payload.status,
+      source: payload.source
+    }),
+    redirect: 'follow',
+    cache: 'no-store'
+  });
+  if (!res.ok) throw new Error('http_' + res.status);
+  const txt = await res.text();
+  return JSON.parse(txt);
+}
+
 function jsonpAttendance_(payload) {
   const baseParams = new URLSearchParams({
     action: 'markAttendance',
@@ -283,26 +304,13 @@ function jsonpAttendance_(payload) {
       if (settled) return;
       settled = true;
       cleanup();
-      fallbackFetch_('timeout');
+      reject(new Error('jsonp_timeout'));
     }, 15000);
 
     function cleanup() {
       clearTimeout(timer);
       try { delete window[cbName]; } catch (_) {}
       if (script.parentNode) script.parentNode.removeChild(script);
-    }
-
-    function fallbackFetch_(reason) {
-      const q = new URLSearchParams(baseParams);
-      q.set('callback', 'testCb');
-      fetch(API_URL + '?' + q.toString(), { cache: 'no-store' })
-        .then(r => r.text())
-        .then(txt => {
-          const m = txt.match(/^[a-zA-Z0-9_.$]+\(([\s\S]*)\);?\s*$/);
-          const rawJson = m ? m[1] : txt;
-          resolve(JSON.parse(rawJson));
-        })
-        .catch(() => reject(new Error(reason || 'fetch_failed')));
     }
 
     window[cbName] = res => {
@@ -319,7 +327,7 @@ function jsonpAttendance_(payload) {
       if (settled) return;
       settled = true;
       cleanup();
-      fallbackFetch_('script_onerror');
+      reject(new Error('jsonp_error'));
     };
     document.body.appendChild(script);
   });
@@ -339,8 +347,16 @@ async function sendScan_(rawCode) {
   const btn = document.getElementById('btnSubmit');
   btn.disabled = true;
 
+  const payload = { playerId, date, session, status: 'حاضر', source: 'QR' };
+
   try {
-    const res = await jsonpAttendance_({ playerId, date, session, status: 'حاضر', source: 'QR' });
+    let res = null;
+    try {
+      res = await postAttendance_(payload);
+    } catch (_) {
+      res = await jsonpAttendance_(payload);
+    }
+
     const info = (res && res.player) ? res.player : {};
     if (res && res.expiredPrompt) {
       renderResult_('expired', res);
@@ -362,7 +378,7 @@ async function sendScan_(rawCode) {
       playerId,
       playerName: '#' + playerId,
       session,
-      error: 'فشل الاتصال (' + (err && err.message ? err.message : 'error') + ')'
+      error: 'تعذر الاتصال بـ Apps Script (' + (err && err.message ? err.message : 'network') + ')'
     });
   } finally {
     btn.disabled = false;
