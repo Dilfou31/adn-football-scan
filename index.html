@@ -211,7 +211,7 @@ function resolvePhoto_(rawPhoto) {
   if (s.startsWith('data:image/')) return s;
   const m = s.match(/\/d\/([a-zA-Z0-9_-]{10,})|[?&]id=([a-zA-Z0-9_-]{10,})/);
   const id = m ? (m[1] || m[2]) : (/^[a-zA-Z0-9_-]{15,}$/.test(s) ? s : '');
-  if (id) return 'https://lh3.googleusercontent.com/d/' + id + '=s400';
+  if (id) return 'https://drive.google.com/thumbnail?id=' + id + '&sz=w400';
   if (s.startsWith('http://') || s.startsWith('https://')) return s;
   return '';
 }
@@ -274,13 +274,28 @@ function renderResult_(mode, data) {
 }
 
 function jsonpAttendance_(payload) {
+  const baseParams = new URLSearchParams({
+    action: 'markAttendance',
+    token: API_TOKEN,
+    playerId: payload.playerId,
+    date: payload.date,
+    session: payload.session,
+    status: payload.status,
+    source: payload.source,
+    _t: String(Date.now())
+  });
+
   return new Promise((resolve, reject) => {
     const cbName = 'adnCb_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
     const script = document.createElement('script');
+    let settled = false;
+
     const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
       cleanup();
-      reject(new Error('timeout'));
-    }, 18000);
+      fallbackFetch_();
+    }, 15000);
 
     function cleanup() {
       clearTimeout(timer);
@@ -288,24 +303,35 @@ function jsonpAttendance_(payload) {
       if (script.parentNode) script.parentNode.removeChild(script);
     }
 
+    function fallbackFetch_() {
+      const q = new URLSearchParams(baseParams);
+      q.set('callback', 'testCb');
+      fetch(API_URL + '?' + q.toString(), { cache: 'no-store' })
+        .then(r => r.text())
+        .then(txt => {
+          const m = txt.match(/^[a-zA-Z0-9_.$]+\(([\s\S]*)\);?\s*$/);
+          const rawJson = m ? m[1] : txt;
+          resolve(JSON.parse(rawJson));
+        })
+        .catch(() => reject(new Error('network_error')));
+    }
+
     window[cbName] = res => {
+      if (settled) return;
+      settled = true;
       cleanup();
       resolve(res);
     };
 
-    const q = new URLSearchParams({
-      action: 'markAttendance',
-      token: API_TOKEN,
-      playerId: payload.playerId,
-      date: payload.date,
-      session: payload.session,
-      status: payload.status,
-      source: payload.source,
-      callback: cbName,
-      _t: String(Date.now())
-    });
+    const q = new URLSearchParams(baseParams);
+    q.set('callback', cbName);
     script.src = API_URL + '?' + q.toString();
-    script.onerror = () => { cleanup(); reject(new Error('jsonp_error')); };
+    script.onerror = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      fallbackFetch_();
+    };
     document.body.appendChild(script);
   });
 }
