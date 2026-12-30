@@ -175,20 +175,9 @@ function playTone_(freq, duration, delay = 0, type = 'sine', gainVal = 0.25) {
   osc.stop(start + duration + 0.03);
 }
 
-function soundOk() {
-  playTone_(880, 0.14, 0, 'sine', 0.22);
-  playTone_(1174, 0.18, 0.14, 'sine', 0.22);
-}
-
-function soundDuplicate() {
-  playTone_(520, 0.16, 0, 'triangle', 0.25);
-  playTone_(520, 0.16, 0.20, 'triangle', 0.25);
-}
-
-function soundExpired() {
-  playTone_(240, 0.28, 0, 'sawtooth', 0.35);
-  playTone_(190, 0.36, 0.30, 'sawtooth', 0.35);
-}
+function soundOk() { playTone_(880, 0.14, 0, 'sine', 0.22); playTone_(1174, 0.18, 0.14, 'sine', 0.22); }
+function soundDuplicate() { playTone_(520, 0.16, 0, 'triangle', 0.25); playTone_(520, 0.16, 0.20, 'triangle', 0.25); }
+function soundExpired() { playTone_(240, 0.28, 0, 'sawtooth', 0.35); playTone_(190, 0.36, 0.30, 'sawtooth', 0.35); }
 
 function normalizeId_(raw) {
   let s = String(raw || '').trim();
@@ -258,7 +247,7 @@ function renderResult_(mode, data) {
     mark.textContent = '✕';
     subEl.textContent = '⚠️ تنبيه: اشتراك اللاعب منتهي';
     warnEl.style.display = 'block';
-    warnEl.textContent = 'اشتراك اللاعب منتهي — يرجى التجديد أو مراجعة الإدارة قبل السماح بالدخول.';
+    warnEl.textContent = data.error || 'اشتراك اللاعب منتهي — يرجى التجديد أو مراجعة الإدارة قبل السماح بالدخول.';
     soundExpired();
   } else if (mode === 'dup') {
     mark.textContent = '!';
@@ -294,7 +283,7 @@ function jsonpAttendance_(payload) {
       if (settled) return;
       settled = true;
       cleanup();
-      fallbackFetch_();
+      fallbackFetch_('timeout');
     }, 15000);
 
     function cleanup() {
@@ -303,7 +292,7 @@ function jsonpAttendance_(payload) {
       if (script.parentNode) script.parentNode.removeChild(script);
     }
 
-    function fallbackFetch_() {
+    function fallbackFetch_(reason) {
       const q = new URLSearchParams(baseParams);
       q.set('callback', 'testCb');
       fetch(API_URL + '?' + q.toString(), { cache: 'no-store' })
@@ -313,7 +302,7 @@ function jsonpAttendance_(payload) {
           const rawJson = m ? m[1] : txt;
           resolve(JSON.parse(rawJson));
         })
-        .catch(() => reject(new Error('network_error')));
+        .catch(() => reject(new Error(reason || 'fetch_failed')));
     }
 
     window[cbName] = res => {
@@ -330,7 +319,7 @@ function jsonpAttendance_(payload) {
       if (settled) return;
       settled = true;
       cleanup();
-      fallbackFetch_();
+      fallbackFetch_('script_onerror');
     };
     document.body.appendChild(script);
   });
@@ -373,7 +362,7 @@ async function sendScan_(rawCode) {
       playerId,
       playerName: '#' + playerId,
       session,
-      error: 'تعذر الاتصال بـ Apps Script (' + (err && err.message ? err.message : 'JSONP') + ')'
+      error: 'فشل الاتصال (' + (err && err.message ? err.message : 'error') + ')'
     });
   } finally {
     btn.disabled = false;
