@@ -1,0 +1,27 @@
+{
+  "name": "ADN Football Scan · TAHADI NEDJMA",
+  "short_name": "ADN Foot Scan",
+  "description": "ماسح QR لتسجيل حضور ومراقبة اشتراكات مدرسة كرة القدم TAHADI NEDJMA",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#dc2626",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "./logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
