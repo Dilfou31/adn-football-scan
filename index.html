@@ -6,9 +6,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ADN Football Scan">
+  <meta name="theme-color" content="#dc2626">
   <title>ماسح QR · TAHADI NEDJMA كرة القدم</title>
-  <link rel="icon" type="image/png" href="https://drive.google.com/thumbnail?id=1gAjFUzkxDzIPMCsMfhTLelH2O0eYUkPm&sz=w512">
-  <link rel="apple-touch-icon" href="https://drive.google.com/thumbnail?id=1gAjFUzkxDzIPMCsMfhTLelH2O0eYUkPm&sz=w512">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="https://drive.google.com/thumbnail?id=1mfOeACw8xOjVLxMEK3uLYvHRqDIvonLK&sz=w512">
+  <link rel="apple-touch-icon" href="https://drive.google.com/thumbnail?id=1mfOeACw8xOjVLxMEK3uLYvHRqDIvonLK&sz=w512">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
@@ -96,7 +98,7 @@
   <div class="panel">
     <div class="head">
       <div class="brand">
-        <img src="https://drive.google.com/thumbnail?id=1gAjFUzkxDzIPMCsMfhTLelH2O0eYUkPm&sz=w512" alt="ADN">
+        <img src="https://drive.google.com/thumbnail?id=1mfOeACw8xOjVLxMEK3uLYvHRqDIvonLK&sz=w512" alt="ADN" referrerpolicy="no-referrer">
         <div>
           <h1>ماسح QR · TAHADI NEDJMA كرة القدم</h1>
           <small>تسجيل حضور فوري ومراقبة الاشتراكات</small>
@@ -400,6 +402,12 @@ async function stopCam() {
   }
   reader.innerHTML = '';
   reader.classList.remove('open');
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
 }
 </script>
 </body>
