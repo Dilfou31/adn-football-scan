@@ -1,9 +1,8 @@
-const CACHE_NAME = 'adn-football-scan-v1';
+const CACHE_NAME = 'adn-football-scan-v2';
 const ASSETS = [
   './',
   './index.html',
-  './manifest.json',
-  './logo.png'
+  './manifest.json'
 ];
 
 self.addEventListener('install', event => {
