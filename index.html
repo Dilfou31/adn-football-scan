@@ -15,7 +15,7 @@
   <style>
     :root{
       --bg:#0b1120;--card:#111827;--line:#263248;--text:#f8fafc;--muted:#94a3b8;
-      --red:#dc2626;--green:#10b981;--amber:#f59e0b;--indigo:#6366f1;
+      --red:#dc2626;--green:#10b981;--amber:#f59e0b;
     }
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
     body{
@@ -47,7 +47,6 @@
     }
     .btn.sec{background:#1e293b;border:1px solid #334155;color:#e2e8f0}
     .btn.ok{background:linear-gradient(135deg,#059669,#047857)}
-    .btn.defer{background:linear-gradient(135deg,#4f46e5,#3730a3)}
     .manual-row{display:flex;gap:8px;margin-top:8px}
     .manual-row input{flex:1;min-width:0}
 
@@ -61,11 +60,11 @@
     .status-box.ok{border-color:var(--green);background:rgba(16,185,129,.10)}
     .status-box.dup{border-color:var(--amber);background:rgba(245,158,11,.12)}
     .status-box.expired{border-color:var(--red);background:rgba(220,38,38,.16);animation:pulseErr .45s ease 2}
-    .status-box.deferred{border-color:var(--indigo);background:rgba(99,102,241,.14)}
+    .status-box.err{border-color:#f97316;background:rgba(249,115,22,.14)}
     @keyframes pulseErr{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
 
     .player-photo{
-      width:92px;height:92px;border-radius:50%;object-fit:cover;object-position:center 18%;
+      width:96px;height:96px;border-radius:50%;object-fit:cover;object-position:center 18%;
       border:3px solid #fff;box-shadow:0 6px 16px rgba(0,0,0,.35);
       margin:0 auto 8px;display:none;background:#1e293b;
     }
@@ -76,12 +75,13 @@
     .ok .big-mark{background:rgba(16,185,129,.22);color:#34d399;border:2px solid #10b981}
     .dup .big-mark{background:rgba(245,158,11,.22);color:#fbbf24;border:2px solid #f59e0b}
     .expired .big-mark{background:rgba(220,38,38,.28);color:#f87171;border:3px solid #ef4444;font-size:50px}
-    .deferred .big-mark{background:rgba(99,102,241,.25);color:#a5b4fc;border:2px solid #6366f1;font-size:36px}
+    .err .big-mark{background:rgba(249,115,22,.24);color:#fb923c;border:2px solid #f97316;font-size:40px}
 
     .player-name{font-size:20px;font-weight:900;margin:4px 0}
     .status-sub{font-size:13px;font-weight:800;margin-bottom:10px}
     .meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:right}
     .meta-cell{background:rgba(15,23,42,.75);border:1px solid #334155;border-radius:12px;padding:9px 10px}
+    .meta-cell.wide{grid-column:1 / -1}
     .meta-cell small{display:block;color:var(--muted);font-size:10.5px}
     .meta-cell b{display:block;font-size:13px;margin-top:2px}
     .warn-note{
@@ -89,8 +89,6 @@
       background:rgba(220,38,38,.25);border:1px solid #f87171;color:#fecaca;
       font-size:12.5px;font-weight:800;display:none;
     }
-    .action-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;display:none}
-    .action-row.open{display:grid}
   </style>
 </head>
 <body>
@@ -113,8 +111,6 @@
         <option>الحصة 5</option><option>الحصة 6</option><option>الحصة 7</option><option>الحصة 8</option>
         <option>الحصة 9</option><option>الحصة 10</option><option>الحصة 11</option><option>الحصة 12</option>
         <option>الحصة 13</option><option>الحصة 14</option><option>الحصة 15</option><option>الحصة 16</option>
-        <option>الحصة 17</option><option>الحصة 18</option><option>الحصة 19</option><option>الحصة 20</option>
-        <option>الحصة 21</option><option>الحصة 22</option><option>الحصة 23</option><option>الحصة 24</option>
       </select>
       <button type="button" class="btn" id="btnCam" onclick="toggleCam()">تشغيل الكاميرا</button>
       <button type="button" class="btn sec" onclick="stopCam()">إيقاف</button>
@@ -133,16 +129,11 @@
       <div class="player-name" id="playerName">—</div>
       <div class="status-sub" id="statusSub">—</div>
       <div class="meta-grid">
-        <div class="meta-cell"><small>رقم اللاعب</small><b id="metaId">—</b></div>
         <div class="meta-cell"><small>الفوج</small><b id="metaGroup">—</b></div>
         <div class="meta-cell"><small>الحصص المتبقية</small><b id="metaRemaining">—</b></div>
-        <div class="meta-cell"><small>حالة الاشتراك</small><b id="metaSubState">—</b></div>
+        <div class="meta-cell wide"><small>تاريخ نهاية الاشتراك</small><b id="metaSubEnd">—</b></div>
       </div>
       <div class="warn-note" id="warnNote"></div>
-      <div class="action-row" id="expiredActions">
-        <button type="button" class="btn defer" id="btnDeferred" onclick="confirmDeferredScan()">⏳ دخول مؤجل</button>
-        <button type="button" class="btn sec" onclick="dismissExpiredScan()">✖ عدم الاحتساب</button>
-      </div>
     </div>
   </div>
 </div>
@@ -154,14 +145,11 @@ const API_TOKEN = 'ADN_FOOTBALL_TOKEN_2026_CHANGE_ME';
 let qrScanner = null;
 let lastScanMap = new Map();
 let audioCtx = null;
-let pendingExpiredCtx = null;
 
 const qs = new URLSearchParams(location.search);
 const initSession = qs.get('session');
 const initGroup = qs.get('group') || 'ALL';
-if (initSession && [...document.getElementById('sessionSelect').options].some(o => o.value === initSession)) {
-  document.getElementById('sessionSelect').value = initSession;
-}
+if (initSession) document.getElementById('sessionSelect').value = initSession;
 document.getElementById('groupBadge').textContent = 'الفوج: ' + (initGroup === 'ALL' ? 'الكل' : initGroup);
 
 function ensureAudio_() {
@@ -223,25 +211,11 @@ function resolvePhoto_(rawPhoto) {
   const s = String(rawPhoto || '').trim();
   if (!s) return '';
   if (s.startsWith('data:image/')) return s;
-  const m = s.match(/\/d\/([a-zA-Z0-9_-]{10,})|[?&]id=([a-zA-Z0-9_-]{10,})/);
-  const id = m ? (m[1] || m[2]) : (/^[a-zA-Z0-9_-]{15,}$/.test(s) ? s : '');
-  if (id) return 'https://lh3.googleusercontent.com/d/' + id + '=s400';
+  const m = s.match(/\/d\/([a-zA-Z0-9_-]{10,})|[?&]id=([a-zA-Z0-9_-]{10,})|googleusercontent\.com\/d\/([a-zA-Z0-9_-]{10,})/);
+  const id = m ? (m[1] || m[2] || m[3]) : (/^[a-zA-Z0-9_-]{15,}$/.test(s) ? s : '');
+  if (id) return 'https://drive.google.com/thumbnail?id=' + id + '&sz=w400';
   if (s.startsWith('http://') || s.startsWith('https://')) return s;
   return '';
-}
-
-function dismissExpiredScan() {
-  pendingExpiredCtx = null;
-  document.getElementById('expiredActions').classList.remove('open');
-  document.getElementById('statusBox').style.display = 'none';
-}
-
-function confirmDeferredScan() {
-  if (!pendingExpiredCtx) return;
-  const ctx = pendingExpiredCtx;
-  pendingExpiredCtx = null;
-  document.getElementById('expiredActions').classList.remove('open');
-  sendScan_(ctx.playerId, { allowExpiredEntry: true, bypassDedup: true, date: ctx.date, session: ctx.session });
 }
 
 function renderResult_(mode, data) {
@@ -251,12 +225,10 @@ function renderResult_(mode, data) {
   const nameEl = document.getElementById('playerName');
   const subEl = document.getElementById('statusSub');
   const warnEl = document.getElementById('warnNote');
-  const expActions = document.getElementById('expiredActions');
 
   box.style.display = 'block';
   box.className = 'status-box ' + mode;
   warnEl.style.display = 'none';
-  expActions.classList.remove('open');
 
   const info = data.player || {};
   const playerId = info.playerId || data.playerId || '—';
@@ -264,11 +236,12 @@ function renderResult_(mode, data) {
   const groupName = info.groupName || data.groupName || '—';
   const totalSess = Number(info.totalSessions || 0);
   const remSess = info.remainingSessions;
-  const remText = totalSess > 0 ? `${remSess ?? 0} / ${totalSess}` : (remSess !== undefined ? String(remSess) : '—');
-  const hasSubFlag = Object.prototype.hasOwnProperty.call(info, 'subActive');
-  const subActive = hasSubFlag ? !!info.subActive : (totalSess > 0 && Number(remSess ?? 0) > 0);
+  const remText = remSess !== undefined && remSess !== null && remSess !== ''
+    ? (totalSess > 0 ? `${remSess} / ${totalSess}` : String(remSess))
+    : '—';
+  const endDate = info.subEndDate || info.endDate || data.subEndDate || data.endDate || 'غير محدد';
 
-  const photoUrl = resolvePhoto_(info.photo || data.photo || '');
+  const photoUrl = resolvePhoto_(info.photo || info.photoUrl || data.photo || data.photoUrl || '');
   if (photoUrl) {
     photoEl.src = photoUrl;
     photoEl.style.display = 'block';
@@ -279,32 +252,27 @@ function renderResult_(mode, data) {
   }
 
   nameEl.textContent = fullName;
-  document.getElementById('metaId').textContent = '#' + playerId;
   document.getElementById('metaGroup').textContent = groupName;
   document.getElementById('metaRemaining').textContent = remText;
-  document.getElementById('metaSubState').textContent = subActive ? 'نشط' : 'منتهي / غير مسدد';
+  document.getElementById('metaSubEnd').textContent = endDate;
 
-  if (mode === 'expired') {
+  if (mode === 'err') {
+    mark.textContent = '!';
+    subEl.textContent = 'تعذر الاتصال بـ Apps Script';
+    warnEl.style.display = 'block';
+    warnEl.textContent = data.error || 'تعذر الاتصال بالخادم (jsonp_error). تحقق من نشر Web App وصلاحية Anyone.';
+    soundDuplicate();
+  } else if (mode === 'expired') {
     mark.textContent = '✕';
-    subEl.textContent = '⚠️ تنبيه: اشتراك اللاعب منتهي';
+    subEl.textContent = '⚠️ اشتراك اللاعب منتهي';
     warnEl.style.display = 'block';
-    warnEl.textContent = 'اشتراك اللاعب منتهي — اختر دخولاً مؤجلاً (يُخصم عند التجديد) أو عدم الاحتساب.';
-    expActions.classList.add('open');
+    warnEl.textContent = 'اشتراك اللاعب منتهي — يرجى التجديد أو مراجعة الإدارة.';
     soundExpired();
-  } else if (mode === 'deferred') {
-    mark.textContent = '⏳';
-    subEl.textContent = `تم تسجيل دخول مؤجل (${data.session || document.getElementById('sessionSelect').value})`;
-    warnEl.style.display = 'block';
-    warnEl.style.background = 'rgba(99,102,241,.22)';
-    warnEl.style.borderColor = '#818cf8';
-    warnEl.style.color = '#e0e7ff';
-    warnEl.textContent = 'سيتم خصم هذه الحصة تلقائياً عند تسجيل الاشتراك القادم.';
-    soundOk();
   } else if (mode === 'dup') {
     mark.textContent = '!';
-    subEl.textContent = 'تسجيل مسبق — مسجّل بالفعل في ' + (data.session || document.getElementById('sessionSelect').value);
+    subEl.textContent = 'تسجيل مسبق في ' + (data.session || document.getElementById('sessionSelect').value);
     warnEl.style.display = 'block';
-    warnEl.textContent = data.error || 'تم تسجيل حضور هذا اللاعب مسبقاً اليوم ولا يُحتسب مرة أخرى.';
+    warnEl.textContent = data.error || 'تم تسجيل حضور هذا اللاعب مسبقاً اليوم.';
     soundDuplicate();
   } else {
     mark.textContent = '✓';
@@ -341,7 +309,6 @@ function jsonpAttendance_(payload) {
       session: payload.session,
       status: payload.status,
       source: payload.source,
-      allowExpiredEntry: payload.allowExpiredEntry ? 'true' : 'false',
       callback: cbName,
       _t: String(Date.now())
     });
@@ -351,53 +318,47 @@ function jsonpAttendance_(payload) {
   });
 }
 
-async function sendScan_(rawCode, opts = {}) {
+async function sendScan_(rawCode) {
   const playerId = normalizeId_(rawCode);
   if (!playerId) return;
 
-  const session = opts.session || document.getElementById('sessionSelect').value;
-  const date = opts.date || todayStr_();
-  const allowExpiredEntry = !!opts.allowExpiredEntry;
+  const session = document.getElementById('sessionSelect').value;
+  const date = todayStr_();
   const dedupKey = `${date}|${session}|${playerId}`;
   const now = Date.now();
-  if (!opts.bypassDedup && lastScanMap.has(dedupKey) && (now - lastScanMap.get(dedupKey)) < 4000) return;
+  if (lastScanMap.has(dedupKey) && (now - lastScanMap.get(dedupKey)) < 4000) return;
   lastScanMap.set(dedupKey, now);
 
   const btn = document.getElementById('btnSubmit');
-  const defBtn = document.getElementById('btnDeferred');
   btn.disabled = true;
-  if (defBtn) defBtn.disabled = true;
 
   try {
-    const res = await jsonpAttendance_({ playerId, date, session, status: 'حاضر', source: 'QR', allowExpiredEntry });
+    const res = await jsonpAttendance_({ playerId, date, session, status: 'حاضر', source: 'QR' });
     const info = (res && res.player) ? res.player : {};
-    if (res && res.expiredPrompt && !allowExpiredEntry) {
-      pendingExpiredCtx = { playerId, date, session };
+    if (res && res.expiredPrompt) {
       renderResult_('expired', res);
     } else if (res && res.duplicate) {
       renderResult_('dup', res);
     } else if (res && res.ok) {
-      const mode = (res.deferred || res.status === 'مؤجل') ? 'deferred' : (info.subActive === false ? 'expired' : 'ok');
-      renderResult_(mode, res);
+      renderResult_(info.subActive === false ? 'expired' : 'ok', res);
     } else {
-      renderResult_('dup', {
+      renderResult_('err', {
         playerId,
         playerName: res?.playerName || info.fullName || ('#' + playerId),
         session: res?.session || session,
         player: info,
-        error: res?.error || 'تعذر التحقق'
+        error: res?.error || 'تعذر التحقق من السيرفر'
       });
     }
   } catch (err) {
-    renderResult_('dup', {
+    renderResult_('err', {
       playerId,
       playerName: '#' + playerId,
       session,
-      error: 'تعذر الاتصال بـ Apps Script (' + (err && err.message ? err.message : 'JSONP') + ')'
+      error: 'تعذر الاتصال بـ Apps Script (' + (err && err.message ? err.message : 'jsonp_error') + ')'
     });
   } finally {
     btn.disabled = false;
-    if (defBtn) defBtn.disabled = false;
   }
 }
 
