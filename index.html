@@ -186,8 +186,7 @@
 
 <script>
 const GAS_POST_URL = 'https://script.google.com/macros/s/AKfycbzk4kymni8D1-uAhOtmkm79jmojPNqEUkEPz9qf0hSBujWFb04Uqefs3jjP-j7lkJNN0A/exec';
-// ضع هنا Client ID الخاص بمشروع كرة القدم في Google Cloud (أو اتركه فارغاً لتعطيل بوابة Google Sign-In)
-const GOOGLE_CLIENT_ID = '';
+const GOOGLE_CLIENT_ID = '292908087853-cmpdc7inb3boo824tk3jmfpgfa45471c.apps.googleusercontent.com';
 const API_TOKEN = 'ADN_FOOTBALL_TOKEN_2026_CHANGE_ME';
 
 const TOKEN_KEY = 'adn_football_google_token';
@@ -313,8 +312,8 @@ function signOutGoogle() {
   googleEmail = '';
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(EMAIL_KEY);
-  if (GOOGLE_CLIENT_ID && window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
-  if (GOOGLE_CLIENT_ID) showLockedUI_('');
+  if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
+  showLockedUI_('');
 }
 
 async function handleGoogleCredential_(response) {
@@ -341,7 +340,6 @@ async function handleGoogleCredential_(response) {
 }
 
 function initGoogleSignIn_() {
-  if (!GOOGLE_CLIENT_ID) { showUnlockedUI_(); return; }
   if (!window.google?.accounts?.id) { setTimeout(initGoogleSignIn_, 300); return; }
   google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogleCredential_ });
   google.accounts.id.renderButton($('googleBtn'), { theme: 'filled_red', size: 'large', text: 'signin_with', shape: 'pill', locale: 'ar' });
@@ -363,7 +361,7 @@ function closeExpiredOverlay() { pendingExpired = null; $('expiredOverlay').clas
 function confirmExpiredEntry() { const ctx = pendingExpired; closeExpiredOverlay(); unlockAudio_(); if (ctx) recordAttendance(ctx.id, true); }
 
 async function recordAttendance(rawId, allowExpiredEntry = false) {
-  if (GOOGLE_CLIENT_ID && !googleIdToken) return showLockedUI_('انتهت الجلسة — سجّل الدخول مجدداً.');
+  if (!googleIdToken) return showLockedUI_('انتهت الجلسة — سجّل الدخول مجدداً.');
   const playerId = normalizeId(rawId);
   if (!playerId) return toast('أدخل رقم اللاعب');
 
@@ -377,6 +375,7 @@ async function recordAttendance(rawId, allowExpiredEntry = false) {
   banner.textContent = `⏳ جاري تسجيل #${playerId}...`;
 
   const body = {
+    idToken: googleIdToken,
     action: 'markAttendance',
     playerId,
     date: todayStr(),
@@ -385,8 +384,6 @@ async function recordAttendance(rawId, allowExpiredEntry = false) {
     source: 'QR',
     allowExpiredEntry: !!allowExpiredEntry
   };
-  if (googleIdToken) body.idToken = googleIdToken;
-  else body.token = API_TOKEN;
 
   try {
     const resp = await fetch(GAS_POST_URL, {
@@ -410,7 +407,7 @@ async function recordAttendance(rawId, allowExpiredEntry = false) {
 
     if (!data || !data.ok) {
       playScanFeedback_('err');
-      if (GOOGLE_CLIENT_ID && /جلسة Google|غير مصرح/.test(String(data?.error || ''))) {
+      if (/جلسة Google|غير مصرح/.test(String(data?.error || ''))) {
         signOutGoogle();
         return showLockedUI_(data.error);
       }
@@ -462,7 +459,7 @@ async function stopCam() {
 }
 
 async function toggleCam() {
-  if (GOOGLE_CLIENT_ID && !googleIdToken) return showLockedUI_('سجّل الدخول أولاً.');
+  if (!googleIdToken) return showLockedUI_('سجّل الدخول أولاً.');
   if (camRunning) return stopCam();
   unlockAudio_();
   const btn = $('btnCam');
@@ -490,7 +487,7 @@ async function toggleCam() {
 }
 
 function scanFile(input) {
-  if (GOOGLE_CLIENT_ID && !googleIdToken) return showLockedUI_('سجّل الدخول أولاً.');
+  if (!googleIdToken) return showLockedUI_('سجّل الدخول أولاً.');
   unlockAudio_();
   const file = input.files?.[0];
   if (!file) return;
@@ -524,7 +521,7 @@ window.addEventListener('DOMContentLoaded', () => {
   if (pidParam) $('manualId').value = pidParam;
 
   initGoogleSignIn_();
-  if (!GOOGLE_CLIENT_ID || googleIdToken) showUnlockedUI_();
+  if (googleIdToken) showUnlockedUI_();
   else showLockedUI_('');
 });
 window.addEventListener('pagehide', () => { stopCam(); });
